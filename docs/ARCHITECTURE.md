@@ -1,0 +1,62 @@
+# Architecture
+
+## Overview
+
+A single-page app in Vue 3 (`web/`) talks to a REST API in Node.js 22 and Express 5 (`api/`) over JSON. The API is the only component that writes to Cloud Firestore, through the Firebase Admin SDK. Users sign in with Firebase Authentication in the browser; the app sends the Firebase ID token in the `Authorization` header and the API verifies it. No code exists yet; the components appear with the increments in `docs/ROADMAP.md`.
+
+## Components
+
+| Component | Location | Responsibility |
+| --- | --- | --- |
+| Vue app | `web/src/` | views, reusable components, router with navigation guards, Pinia stores, API client |
+| API client | `web/src/api/` | one `fetch` wrapper: adds the ID token, turns error responses into one error shape |
+| Express app | `api/src/app.js` | middleware, routes, 404 and error handlers; built separately from the server |
+| Routes and controllers | `api/src/routes/`, `api/src/controllers/` | HTTP: parse and validate input, call services, choose the status code |
+| Services | `api/src/services/` | business rules: who may do what, copies to update, counters |
+| Storage | `api/src/storage/` | the only code that calls Firestore |
+| Firestore module | `api/src/firestore.js` | initializes the Admin SDK once, exports `db` |
+| Auth middleware | `api/src/middleware/auth.js` | `authenticate` (verifies the ID token, loads the profile), `requireRole(...roles)` |
+| Seed script | `api/scripts/seed.js` | fake data with Faker |
+| Security rules | `firestore.rules`, `storage.rules` | deny browser access, except the reads named in the decisions |
+
+## Data model
+
+Modeled for the app's reads: a document holds what one screen shows, related data is copied as `{ id, name }`, and relations are kept by ID (`DATA-1`).
+
+| Collection | Fields | Read by |
+| --- | --- | --- |
+| `users/{uid}` | `displayName`, `email`, `role: "student" \| "mentor" \| "moderator" \| "admin"`, `program: "bachelor" \| "master"`, `year: number`, `mentorSubjects: [{ id, name }]`, `points: number`, `streak: { days, lastAnswerDate }`, `badges: [{ id, name, earnedAt }]`, `buddy: { species: "owl" \| "fox" \| "panda", color, name, stage }`, `createdAt` | profile, auth middleware |
+| `categories/{id}` | `name`, `icon` | question filters |
+| `subjects/{id}` | `name`, `year: 1-3`, `semester: 1-2`, `stats: { questions, materials }` | subjects view |
+| `questions/{id}` | `title`, `body`, `subject: { id, name, year }`, `category: { id, name }`, `author: { id, displayName }`, `anonymous: boolean`, `status: "open" \| "answered"`, `acceptedAnswerId`, `stats: { answers, votes }`, `createdAt`, `updatedAt` | questions list (one query), question page |
+| `questions/{id}/answers/{id}` | `body`, `author: { id, displayName, role }`, `votes: number`, `hidden: boolean`, `createdAt` | question page |
+| `questions/{id}/answers/{id}/votes/{uid}` | `createdAt` (the document ID is the voter, so one vote per user) | vote check |
+| `materials/{id}` | `title`, `description`, `type: "exam" \| "test" \| "summary" \| "notes"`, `academicYear`, `subject: { id, name, year }`, `author: { id, displayName }`, `fileUrl`, `text` (extracted, for the AI), `hidden: boolean`, `createdAt` | materials list, subject page |
+| `mentorships/{id}` | `student: { id, displayName, year }`, `mentor: { id, displayName }`, `participantIds: [uid, uid]`, `subject: { id, name }`, `status: "pending" \| "active" \| "refused" \| "ended"`, `lastMessage: { text, at }`, `createdAt` | "my mentorships" lists, chat header |
+| `mentorships/{id}/messages/{id}` | `senderId`, `text`, `createdAt` | chat, read live |
+| `reports/{id}` | `target: { type, id, path, excerpt }`, `reason`, `reportedBy: { id, displayName }`, `status: "open" \| "resolved"`, `decision`, `moderatorId` | moderator queue |
+| `studySets/{id}` | `material: { id, title }`, `subject: { id, name }`, `author: { id, displayName }`, `flashcards: [{ front, back }]`, `questions: [{ text, options: [4], correctIndex, explanation }]`, `status: "draft" \| "published"` | practice view (bounded lists, so arrays) |
+| `users/{uid}/attempts/{id}` | `studySet: { id, title }`, `score`, `total`, `createdAt` | the student's progress |
+
+## Main flow
+
+Creating a question: the form in `web/` validates the fields and calls the questions store; the store calls `POST /api/questions` through the API client, with the ID token. `authenticate` verifies the token and loads `users/{uid}`; the controller validates the body (400 with field errors); the service reads the subject and category, copies `{ id, name }` into the new question and increments `subjects/{id}.stats.questions` in the same batch; the API returns 201 with the question; the store adds it to its list and the view shows it.
+
+## Decisions
+
+| ID | Decision | Reason | Alternatives | Task |
+| --- | --- | --- | --- | --- |
+| D1 | One repository with `web/` and `api/` | one history and one pull request per task, as the course workflow expects | two repositories: changes that touch both would need two pull requests | before the first task |
+| D2 | Only the API writes to Firestore, with the Admin SDK; `firestore.rules` deny all writes from the browser | business rules (who may delete, copies, counters, points) run where the user cannot change them | writes from the browser guarded only by security rules: rules cannot express the batch updates and would allow cheating on points | before the first task |
+| D3 | Firebase Authentication in the browser; the API verifies the ID token with `verifyIdToken` | no passwords stored or hashed by the API; tokens expire and refresh by themselves | own JWT and bcrypt in the API: more code and more security risk; server sessions: state on the server | before the first task |
+| D4 | The role is stored in `users/{uid}` and read by `authenticate` on every request | a role change applies on the next request and is easy to show and explain | custom claims in the token: no extra read, but a change applies only after the token refreshes | before the first task |
+| D5 | Denormalized model: questions and materials copy `subject`, `category` and `author` as `{ id, name }`; answers are a subcollection | the questions list and a question page need one query each; answers can grow without limit, so they do not go in an array | normalized collections joined in the API: one extra read per related document, the SQL style the course penalizes | before the first task |
+| D6 | Renaming a subject or category updates its copies in one batch (`where("subject.id", "==", id)`); deleting one that is still used returns 409 | copies stay consistent; no data disappears by accident | cascade delete: simpler for the admin, but deletes students' questions and materials | before the first task |
+| D7 | Validation in the app for quick feedback and in the API as the authority (`API-5`) | the API must never accept invalid data, whatever the client | validation only in the app: any HTTP client could bypass it | before the first task |
+| D8 | Pinia: one store per resource (`auth`, `subjects`, `questions`, `materials`) holding lists, the current item, loading and error state | views stay thin and share data without refetching | state in each component: duplicated requests and state that goes out of sync | before the first task |
+| D9 | Vuetify for components and the responsive grid | a consistent, responsive layout with little CSS, as the assignment recommends | hand-written CSS: more effort; Tailwind: utility classes, no ready components | before the first task |
+| D10 | API tests with `node:test` against the Firebase emulators; app tests with Vitest | no real project touched by tests (`TEST-5`); the frameworks the course names | Jest or Mocha: an extra framework with no benefit here | before the first task |
+| D11 | Only students take part: roles `student`, `mentor`, `moderator`, `admin`; no role for teaching staff | the professor allowed it; fewer roles to secure and test | a "series mentor" role for teaching staff, kept as a future direction | before the first task |
+| D12 | Chat messages are written by the API and read live by the app through a Firestore listener; `firestore.rules` allow reading `mentorships/{id}/messages` only when `request.auth.uid in get(/databases/$(database)/documents/mentorships/$(id)).data.participantIds` | real time without letting the browser write; only the two participants can read | polling the API every few seconds: simpler rules, but delays and wasted requests; WebSockets in Express: a second real-time system to build | before the first task |
+| D13 | AI calls (Bit, flashcards, quizzes) only from the API, with the key in `api/.env`, a rate limit, and the mentor's review before anything is published | the key never reaches the browser; generated content can be wrong | calling the AI from the browser: exposes the key | before the first task |
+| D14 | Buddy's stage follows fixed point thresholds kept in one API module (`egg` 0, `hatchling` 50, `young` 200, `grown` 500, `wise` 1000, `legend` 2500); the API stores the stage on the user when points change and sends a notification when it rises | the thresholds are easy to show and change in one place, and the client cannot raise its own stage | thresholds in a Firestore `config` document: changeable without a deploy, but one more read and more to secure | before the first task |

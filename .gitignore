@@ -1,0 +1,28 @@
+# Workflow skills: copied from the course template, kept local
+.agents/
+.claude/
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Secrets: never in the repository
+.env
+.env.*
+!.env.example
+*.key.json
+serviceAccountKey.json
+
+# Firebase local files
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+emulator-data/
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
