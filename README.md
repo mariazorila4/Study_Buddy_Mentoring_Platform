@@ -14,7 +14,7 @@ Status: no code yet. The increments are listed in `docs/ROADMAP.md`.
 
 - Node.js 22 or newer, with npm
 - Firebase CLI (`npm install -g firebase-tools`) and Java 11 or newer, for the emulators
-- A Firebase project with Authentication (e-mail and password), Firestore and Storage
+- A Firebase project with Authentication (Google and Email/Password providers) and Firestore; Storage later, for uploads (it needs the Blaze plan)
 - Git, and GitHub CLI (`gh`) for pull requests
 - Claude Code, with `.claude/skills` linked to `.agents/skills` (`mkdir .claude && ln -s ../.agents/skills .claude/skills`)
 

@@ -2,9 +2,16 @@
 
 Scope: authentication, authorization, secrets, security rules and HTTP security. Rule IDs (`SEC-<n>`) are cited in plans, critiques and reviews. The rules come from the TIC course: [Securing your database](https://mihai-gheorghe.gitbook.io/tic/firebase/securing-your-database.md) and [ExpressJS](https://mihai-gheorghe.gitbook.io/tic/backend-programming/expressjs.md).
 
-## SEC-1. Sign-in is done by Firebase Authentication
+## SEC-1. Sign-in is done by Firebase Authentication, with Google or with e-mail and password
 
-The app signs users in with the Firebase Web SDK. The API never receives, stores or logs passwords. Only addresses of the faculty's domain can register; the API checks the domain again when it creates the profile.
+The app uses the Firebase Web SDK for both providers: `signInWithPopup` with a `GoogleAuthProvider` (with the faculty domain as `hd`, which only filters the account chooser), and `createUserWithEmailAndPassword` followed by `sendEmailVerification`, or `signInWithEmailAndPassword`. Firebase stores the passwords: the API never receives, stores or logs them.
+
+The API enforces who may enter: it accepts a token only when `email_verified` is true and `email` ends with the domain from configuration (`ALLOWED_EMAIL_DOMAIN`); otherwise it answers 403, with a message that says which of the two is missing. The app checks the domain on the registration form too, but only for a quicker message (`SEC-8`).
+
+```javascript
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ hd: import.meta.env.VITE_ALLOWED_EMAIL_DOMAIN, prompt: "select_account" });
+```
 
 ## SEC-2. The API verifies the ID token in a middleware
 
