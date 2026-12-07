@@ -2,7 +2,7 @@
 
 ## Overview
 
-A single-page app in Vue 3 (`web/`) talks to a REST API in Node.js 22 and Express 5 (`api/`) over JSON. The API is the only component that writes to Cloud Firestore, through the Firebase Admin SDK. Users sign in with Firebase Authentication in the browser; the app sends the Firebase ID token in the `Authorization` header and the API verifies it. No code exists yet; the components appear with the increments in `docs/ROADMAP.md`.
+A single-page app in Vue 3 (`web/`) talks to a REST API in Node.js 22 and Express 5 (`api/`) over JSON. The API is the only component that writes to Cloud Firestore, through the Firebase Admin SDK. Users sign in with Firebase Authentication in the browser; the app sends the Firebase ID token in the `Authorization` header and the API verifies it. The API foundation exists (`api-foundation`); the other components appear with the increments in `docs/ROADMAP.md`.
 
 ## Components
 
@@ -10,7 +10,9 @@ A single-page app in Vue 3 (`web/`) talks to a REST API in Node.js 22 and Expres
 | --- | --- | --- |
 | Vue app | `web/src/` | views, reusable components, router with navigation guards, Pinia stores, API client |
 | API client | `web/src/api/` | one `fetch` wrapper: adds the ID token, turns error responses into one error shape |
-| Express app | `api/src/app.js` | middleware, routes, 404 and error handlers; built separately from the server |
+| Express app | `api/src/app.js` | `createApp(config)`: request logger, `helmet`, CORS, JSON parser, routes, 404 and error handlers; built separately from the server |
+| Configuration | `api/src/config.js` | `readConfig(env)`: `CORS_ORIGIN` required, `PORT` default 3000 |
+| Server | `api/src/server.js` | reads the configuration and listens on `PORT`; exits on an invalid configuration |
 | Routes and controllers | `api/src/routes/`, `api/src/controllers/` | HTTP: parse and validate input, call services, choose the status code |
 | Services | `api/src/services/` | business rules: who may do what, copies to update, counters |
 | Storage | `api/src/storage/` | the only code that calls Firestore |
@@ -60,3 +62,6 @@ Creating a question: the form in `web/` validates the fields and calls the quest
 | D12 | Chat messages are written by the API and read live by the app through a Firestore listener; `firestore.rules` allow reading `mentorships/{id}/messages` only when `request.auth.uid in get(/databases/$(database)/documents/mentorships/$(id)).data.participantIds` | real time without letting the browser write; only the two participants can read | polling the API every few seconds: simpler rules, but delays and wasted requests; WebSockets in Express: a second real-time system to build | before the first task |
 | D13 | AI calls (Bit, flashcards, quizzes) only from the API, with the key in `api/.env`, a rate limit, and the mentor's review before anything is published | the key never reaches the browser; generated content can be wrong | calling the AI from the browser: exposes the key | before the first task |
 | D14 | Buddy's stage follows fixed point thresholds kept in one API module (`egg` 0, `hatchling` 50, `young` 200, `grown` 500, `wise` 1000, `legend` 2500); the API stores the stage on the user when points change and sends a notification when it rises | the thresholds are easy to show and change in one place, and the client cannot raise its own stage | thresholds in a Firestore `config` document: changeable without a deploy, but one more read and more to secure | before the first task |
+| D15 | `helmet` and `cors` as runtime dependencies beside `express`, an exception to the budget of one | tested middleware for headers and preflight instead of security code of our own (`SEC-7`) | CORS written by hand | api-foundation |
+| D16 | Request log from an own middleware (`res.on("finish")`): method, path without query string, status, duration | no dependency, a few lines; never logs tokens, headers or bodies (`SEC-10`) | `morgan`: one more dependency | api-foundation |
+| D17 | `.env` loaded by `node --env-file-if-exists=.env`; `node --watch` for reload; so Node ≥ 22.9 | built into Node, no code or dependency | `dotenv`, `nodemon` | api-foundation |
