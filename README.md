@@ -2,13 +2,15 @@
 
 A mentoring platform for the undergraduate students of one faculty. Students in years I–III ask questions about subjects, exams, scholarships and student life, and study from materials such as past tests; mentors (students in later years and master's students) answer and upload materials. Vue 3 app, Express API, Cloud Firestore and Firebase Authentication.
 
-Status: no code yet. The increments are listed in `docs/ROADMAP.md`.
+Status: the API foundation (`api/`) is done; the Vue app and Firestore come next. The increments are listed in `docs/ROADMAP.md`.
 
 ## Features
 
 | Feature | Interface | Since |
 | --- | --- | --- |
-| None yet | | |
+| API health check | `GET /api/health` → 200 `{ "status": "ok" }` | api-foundation |
+| JSON errors: 404 for unknown routes, 400 for malformed JSON, 500 without details | every `/api` route | api-foundation |
+| Security headers (`helmet`), CORS only for `CORS_ORIGIN`, one log line per request | every response | api-foundation |
 
 ## Requirements
 
@@ -18,9 +20,38 @@ Status: no code yet. The increments are listed in `docs/ROADMAP.md`.
 - Git, and GitHub CLI (`gh`) for pull requests
 - Claude Code, with `.claude/skills` linked to `.agents/skills` (`mkdir .claude && ln -s ../.agents/skills .claude/skills`)
 
+## Configuration
+
+| Variable | File | Meaning |
+| --- | --- | --- |
+| `PORT` | `api/.env` | port of the API; 3000 when empty |
+| `CORS_ORIGIN` | `api/.env` | required; the app's address allowed by CORS, for example `http://localhost:5173` |
+
+Copy `api/.env.example` to `api/.env` and fill in the values. Without `CORS_ORIGIN` the API exits with an error that names it.
+
 ## Run locally
 
-The commands are in `AGENTS.md`: install, start the emulators, seed, then start the API and the app in two terminals.
+The commands are in `AGENTS.md`: install, start the emulators, seed, then start the API and the app in two terminals. Until those parts exist, only the API runs:
+
+```bash
+npm ci --prefix api
+npm --prefix api run dev      # API on http://localhost:3000
+npm --prefix api test         # node:test
+npm --prefix api run lint     # ESLint
+```
+
+## Manual API checks
+
+With the API running and `CORS_ORIGIN=http://localhost:5173` (`TEST-9`):
+
+```bash
+curl -i localhost:3000/api/health                                    # 200 {"status":"ok"}, X-Content-Type-Options: nosniff
+curl -i localhost:3000/api/nothing                                   # 404 {"error":"Route GET /api/nothing does not exist"}
+curl -i -X POST -H 'Content-Type: application/json' -d '{bad' localhost:3000/api/health   # 400 {"error":"…"}
+curl -i -H 'Origin: http://localhost:5173' localhost:3000/api/health # Access-Control-Allow-Origin: http://localhost:5173
+curl -i -H 'Origin: http://evil.example' localhost:3000/api/health   # no Access-Control-Allow-Origin
+curl -i 'localhost:3000/api/health?token=secret'                     # logged as "GET /api/health 200 1ms", no query string
+```
 
 ## Development workflow
 
