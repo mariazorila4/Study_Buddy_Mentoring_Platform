@@ -15,10 +15,11 @@ function handleNotFound(req, res) {
   res.status(404).json({ error: `Route ${req.method} ${req.path} does not exist` });
 }
 
+// Express treats a middleware as an error handler only when it has four parameters, so `_next` stays.
+// The details of a 500 go only to the server log, never to the client.
 function handleErrors(error, req, res, _next) {
   const status = error.status ?? 500;
   if (status >= 500) console.error(error);
-  // The stack trace and the details of a 500 stay in the server log.
   res.status(status).json({ error: status >= 500 ? "Internal server error" : error.message });
 }
 
