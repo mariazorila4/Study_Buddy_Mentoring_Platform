@@ -2,7 +2,7 @@
 task: api-foundation
 artifact: dev-log
 plan_version: 1
-round: 1                 # +1 for each fix round after a review or a test report
+round: 2                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
@@ -73,13 +73,31 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: T8 counts `console.log` calls only during its own request (mock set inside the test); ran the suite 5 times, T8 never flaky, so the plan's `setTimeout` fallback was not needed.
 - Deviation from the plan: none.
 
+## Increment 8: round 2: F1
+
+- Commit: `88877ed` fix(api): fail on server startup errors
+- Changes: `api/src/server.js`: the `listen` callback takes `error` and rethrows it before logging; the comment now covers startup errors too.
+- Decisions: rethrow instead of `console.error` plus `process.exit(1)`, so a startup error behaves like a missing `CORS_ORIGIN` (error printed, exit code 1).
+- Tests: no automated test (the entry point is checked by hand, as in increment 6). By hand: port 3457 held by another server → before the fix exit 0 and `API listening …`; after the fix exit 1, stdout empty, stderr `Error: listen EADDRINUSE: address already in use :::3457`. Without `CORS_ORIGIN` still exit 1; on a free port still `API listening on http://localhost:3458`.
+- Review focus: the `if (error) throw error;` line comes before the log line.
+- Deviation from the plan: none.
+
+## Increment 9: round 2: F2
+
+- Commit: `3593eca` refactor(api): explain the error handler parameters
+- Changes: `api/src/app.js`: one comment above `handleErrors` explains the four parameters (`_next`) and that 500 details stay in the server log; the comment between `console.error` and the response is removed.
+- Decisions: none.
+- Tests: no behaviour change; the suite still passes (T3, T4 cover `handleErrors`).
+- Review focus: comment only.
+- Deviation from the plan: none.
+
 ## Commands
 
 | Command | Result |
 | --- | --- |
 | install: `npm ci --prefix api` | ok, 0 vulnerabilities |
-| test: `npm --prefix api test` | 10 passed, 0 failed |
-| lint: `npm --prefix api run lint` | no problems |
+| test: `npm --prefix api test` | 10 passed, 0 failed (round 2) |
+| lint: `npm --prefix api run lint` | no problems (round 2) |
 
 ## Notes for testing
 
