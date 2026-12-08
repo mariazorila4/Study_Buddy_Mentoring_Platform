@@ -2,7 +2,7 @@
 task: web-foundation
 artifact: dev-log
 plan_version: 2
-round: 1                 # +1 for each fix round after a review or a test report
+round: 2                 # +1 for each fix round after a review or a test report
 status: done             # in-progress | done
 ---
 
@@ -64,14 +64,32 @@ One entry per increment, in commit order: a plan step, or a fix in a fix round. 
 - Review focus: none
 - Deviation from the plan: the browser checks at 1280 px and 360 px were not run in this session (no browser available to the agent); left to task-testing
 
+## Increment 7: review finding F1
+
+- Commit: `cef76a5` fix(web): enforce eqeqeq, prefer-const and no-var in lint
+- Changes: `web/eslint.config.js`: config object after `js.configs.recommended` with `eqeqeq`, `prefer-const`, `no-var` as `error`, as in `api/eslint.config.js`
+- Decisions: placed before the oxlint block; oxlint's `correctness` category does not cover these rules, so the oxlint plugin does not turn them off
+- Tests: a throwaway file with `var`, a never-reassigned `let` and `==` reported all three rules (file deleted); `lint` on the repository reports nothing and `--fix` changed no file
+- Review focus: the rules really fire (not overridden by `buildFromOxlintConfigFile`)
+- Deviation from the plan: none
+
+## Increment 8: review finding F2
+
+- Commit: `8b0bf64` chore(web): remove e2e and cypress leftovers
+- Changes: `web/vitest.config.js`: `exclude: configDefaults.exclude` (no `e2e/**`); `web/.gitignore`: removed the `# Cypress` lines
+- Decisions: fixed in this round because it is a two-line change
+- Tests: web 5 passed (same test files found as before)
+- Review focus: none
+- Deviation from the plan: none
+
 ## Commands
 
 | Command | Result |
 | --- | --- |
 | install: `npm ci --prefix api && npm ci --prefix web` | ok, Node 24.23 |
-| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | api 10 passed, 0 failed; web 5 passed, 0 failed |
-| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems |
-| build: `npm --prefix web run build` | ok |
+| test: `npm --prefix api test && npm --prefix web run test:unit -- --run` | api 10 passed, 0 failed; web 5 passed, 0 failed (also after round 2) |
+| lint: `npm --prefix api run lint && npm --prefix web run lint` | no problems (also after round 2, with the JS-10 rules on) |
+| build: `npm --prefix web run build` | ok (also after round 2) |
 | manual: `find web/src -type f` | only `App.vue`, `main.js`, `api/`, `plugins/`, `router/`, `views/` and the two specs (R2) |
 | manual: `curl localhost:5173/api/health`, API running | `{"status":"ok"}` 200 through the Vite proxy (R8) |
 | manual: same, API stopped | 502, empty body → client rejects with `status` 502 → "API indisponibil" (R7) |
