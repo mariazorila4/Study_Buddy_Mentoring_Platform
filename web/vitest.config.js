@@ -7,7 +7,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: 'jsdom',
-      exclude: [...configDefaults.exclude, 'e2e/**'],
+      exclude: configDefaults.exclude,
       root: fileURLToPath(new URL('./', import.meta.url)),
       // Vuetify's files import CSS, which Node cannot load: Vitest bundles Vuetify itself instead.
       server: { deps: { inline: ['vuetify'] } },
