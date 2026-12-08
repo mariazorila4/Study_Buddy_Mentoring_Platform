@@ -1,9 +1,9 @@
 ---
 task: web-foundation
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Vue app foundation
@@ -27,18 +27,19 @@ Generate `web/` with create-vue (`--bare`), add Vuetify, and write four small so
 | # | File | Action | Purpose |
 | --- | --- | --- | --- |
 | 1 | `web/` scaffold (`package.json`, `package-lock.json`, `index.html`, `jsconfig.json`, `eslint.config.js`, `.gitignore`, `.editorconfig` …) | create (generated) | The project create-vue generates; kept as generated except the files below. |
-| 2 | `web/package.json` | modify | Adds `vuetify`, `@mdi/font` (runtime) and `vite-plugin-vuetify` (dev) through `npm install`. |
-| 3 | `web/vite.config.js` | modify | Adds the Vuetify plugin and sends every `/api` request from the dev server to `http://localhost:3000`. |
-| 4 | `web/vitest.config.js` | modify | Lets Vitest process Vuetify's files (they import CSS) so components render in tests. |
-| 5 | `web/src/plugins/vuetify.js` | create | Loads Vuetify's styles and the icon font and creates the Vuetify instance. |
-| 6 | `web/src/main.js` | modify | Starts the app with the router, Pinia and Vuetify. |
-| 7 | `web/src/App.vue` | modify | The shell: app bar with menu button and title, drawer with the "Acasă" link, and the current page in `v-main`. |
-| 8 | `web/src/router/index.js` | modify | Maps `/` to the home view. |
-| 9 | `web/src/views/HomeView.vue` | create | Asks the API for `/health` on load and shows loading, "API disponibil" or "API indisponibil" with a "Reîncearcă" button. |
-| 10 | `web/src/api/client.js` | create | The one `fetch` wrapper: adds `/api`, returns the JSON body, throws an error with `status` and `message`. |
-| 11 | `web/src/stores/counter.js` | delete | Demo store (R2); `src/stores/` stays empty until a task adds a store. |
-| 12 | `web/src/api/__tests__/client.spec.js` | create | Tests the client with a mocked `fetch`. |
-| 13 | `web/src/views/__tests__/HomeView.spec.js` | create | Tests the home view with the client mocked. |
+| 2 | `web/index.html` | modify | Tab title "Study Buddy" instead of "Vite App", `lang="ro"` (the UI is in Romanian). |
+| 3 | `web/package.json` | modify | Adds `vuetify`, `@mdi/font` (runtime) and `vite-plugin-vuetify` (dev) through `npm install`. |
+| 4 | `web/vite.config.js` | modify | Adds the Vuetify plugin and sends every `/api` request from the dev server to `http://localhost:3000`. |
+| 5 | `web/vitest.config.js` | modify | Lets Vitest process Vuetify's files (they import CSS) so components render in tests. |
+| 6 | `web/src/plugins/vuetify.js` | create | Loads Vuetify's styles and the icon font and creates the Vuetify instance. |
+| 7 | `web/src/main.js` | modify | Starts the app with the router, Pinia and Vuetify. |
+| 8 | `web/src/App.vue` | modify | The shell: app bar with menu button and title, drawer with the "Acasă" link, and the current page in `v-main`. |
+| 9 | `web/src/router/index.js` | modify | Maps `/` to the home view. |
+| 10 | `web/src/views/HomeView.vue` | create | Asks the API for `/health` on load and shows loading, "API disponibil" or "API indisponibil" with a "Reîncearcă" button. |
+| 11 | `web/src/api/client.js` | create | The one `fetch` wrapper: adds `/api`, returns the JSON body, throws an error with `status` and `message`. |
+| 12 | `web/src/stores/counter.js` | delete | Demo store (R2); `src/stores/` stays empty until a task adds a store. |
+| 13 | `web/src/api/__tests__/client.spec.js` | create | Tests the client with a mocked `fetch`. |
+| 14 | `web/src/views/__tests__/HomeView.spec.js` | create | Tests the home view with the client mocked. |
 
 Any other demo or sample test file that `--bare` still generates (for example `src/__tests__/App.spec.js`, `web/README.md`) is deleted: the root `README.md` is the only README.
 
@@ -50,7 +51,7 @@ Node 24 LTS is the nvm default (24.23). In each terminal, `node --version` must 
 
 ### Step 1. Generate the app (R1, R2)
 
-From the repository root: `npm create vue@3.24.0 -- --router --pinia --vitest --eslint --bare web`. Then `npm --prefix web install`. Delete `src/stores/counter.js` and every file that imports it or is a sample. Run `build`, `test`, `lint` once to see the clean baseline.
+From the repository root: `npm create vue@3.24.0 -- --router --pinia --vitest --eslint --bare web`. Then `npm --prefix web install`. Delete `src/stores/counter.js` and every file that imports it or is a sample. In `index.html` set `<html lang="ro">` and `<title>Study Buddy</title>`; `public/favicon.ico` stays as generated. Run `build`, `test`, `lint` once to see the clean baseline.
 
 ### Step 2. Vuetify (R3)
 
@@ -76,7 +77,12 @@ server: {
 },
 ```
 
-`vitest.config.js`: inside `test`, add `server: { deps: { inline: ['vuetify'] } }`.
+`vitest.config.js`, inside `test`:
+
+```javascript
+// Vuetify's files import CSS, which Node cannot load: Vitest bundles Vuetify itself instead.
+server: { deps: { inline: ['vuetify'] } },
+```
 
 ### Step 3. API client (R6)
 
@@ -98,7 +104,12 @@ export async function apiRequest(path, options = {}) {
   } catch {
     throw createApiError(0, 'Serverul nu răspunde')
   }
-  const body = await response.json().catch(() => null) // an error page may not be JSON
+  let body = null
+  try {
+    body = await response.json()
+  } catch {
+    // an error page may not be JSON: body stays null (JS-7)
+  }
   if (!response.ok) {
     throw createApiError(response.status, body?.error ?? response.statusText)
   }
@@ -154,7 +165,7 @@ Template: `v-app` > `v-app-bar` (`v-app-bar-nav-icon` with `aria-label="Meniu"` 
 
 ### Step 6. Tests and checks
 
-Write T1–T5, run `test`, `lint`, `build`, then the manual checks below.
+Write T1–T5, then run the commands and manual checks in Tests.
 
 ## Interfaces and data
 
@@ -195,16 +206,21 @@ Commands: `install`, `test`, `lint` (nothing reported), `build` from `AGENTS.md`
 
 ## Size
 
-- Production code: about 110 hand-written lines in 9 files (`vuetify.js` 5, `client.js` 20, `HomeView.vue` 35, `App.vue` 25, router, `main.js`, two configs, one delete); the scaffold and lock file are generated. New runtime dependencies: `vuetify`, `@mdi/font` (the second an exception chosen in the scope).
+- Production code: about 115 hand-written lines in 10 files (`index.html` 2 lines, `vuetify.js` 5, `client.js` 25, `HomeView.vue` 35, `App.vue` 25, router, `main.js`, two configs, one delete); the scaffold and lock file are generated. New runtime dependencies: `vuetify`, `@mdi/font` (the second an exception chosen in the scope).
 - Increment budget: fits.
 
 ## Risks
 
 - A terminal or editor process still on Node 22.12 fails create-vue's engines check: Step 0 checks `node --version` first.
-- create-vue output changes between versions: the version is pinned (`@3.24.0`); Step 1 lists what to delete instead of assuming exact file names.
+- create-vue output changes between versions: the version is pinned (`@3.24.0`); Step 1 lists what to delete, not exact file names.
 - jsdom lacks APIs some Vuetify components use (for example `ResizeObserver`): the tests mount only `HomeView`, not `v-app`; if one is still missing, stub it in the spec with `vi.stubGlobal`.
 - Decisions for task-doc-updates to record: the home view calls the client directly (`VUE-2`/`VUE-4` deviation), ES modules in `web/` (`JS-6`), `@mdi/font` as a second runtime dependency.
 
 ## Changes since the previous version
 
-None (version 1).
+| Item | Change |
+| --- | --- |
+| C1 | `web/index.html` added to Files (row 2) and Step 1: `lang="ro"`, `<title>Study Buddy</title>`. |
+| Suggestion: `vitest.config.js` | Step 2 gives the line with a comment explaining why Vuetify is inlined. |
+| Suggestion: `client.js` | `response.json()` is read in a `try`/`catch` (`JS-7`) instead of `.catch(() => null)`. |
+| Suggestion: favicon | Not applied: the user keeps the generated `favicon.ico` (Step 1). |
