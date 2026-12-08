@@ -22,6 +22,16 @@ export default defineConfig([
   },
 
   js.configs.recommended,
+
+  {
+    // Same rules as the API (JS-10): the recommended sets leave them off.
+    rules: {
+      eqeqeq: 'error',
+      'prefer-const': 'error',
+      'no-var': 'error',
+    },
+  },
+
   ...pluginVue.configs['flat/essential'],
 
   {
