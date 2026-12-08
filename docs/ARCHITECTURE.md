@@ -2,14 +2,18 @@
 
 ## Overview
 
-A single-page app in Vue 3 (`web/`) talks to a REST API in Node.js 22 and Express 5 (`api/`) over JSON. The API is the only component that writes to Cloud Firestore, through the Firebase Admin SDK. Users sign in with Firebase Authentication in the browser; the app sends the Firebase ID token in the `Authorization` header and the API verifies it. The API foundation exists (`api-foundation`); the other components appear with the increments in `docs/ROADMAP.md`.
+A single-page app in Vue 3 (`web/`) talks to a REST API in Node.js 22 and Express 5 (`api/`) over JSON. The API is the only component that writes to Cloud Firestore, through the Firebase Admin SDK. Users sign in with Firebase Authentication in the browser; the app sends the Firebase ID token in the `Authorization` header and the API verifies it. The API foundation (`api-foundation`) and the app foundation (`web-foundation`) exist; the other components appear with the increments in `docs/ROADMAP.md`.
 
 ## Components
 
 | Component | Location | Responsibility |
 | --- | --- | --- |
 | Vue app | `web/src/` | views, reusable components, router with navigation guards, Pinia stores, API client |
-| API client | `web/src/api/` | one `fetch` wrapper: adds the ID token, turns error responses into one error shape |
+| App shell | `web/src/App.vue` | app bar with menu button and title, navigation drawer (open beside the content on wide screens, hidden on phones), `RouterView` in `v-main` |
+| Vuetify plugin | `web/src/plugins/vuetify.js` | loads Vuetify's styles and the `@mdi/font` icons, creates the Vuetify instance; components auto-imported by `vite-plugin-vuetify` |
+| Home view | `web/src/views/HomeView.vue` | `/`: checks `GET /api/health` and shows whether the API answers, with a retry button |
+| Dev proxy | `web/vite.config.js` | the Vite dev server sends `/api/*` to `http://localhost:3000`, so the browser sees one origin |
+| API client | `web/src/api/client.js` | `apiRequest(path, options)`: adds `/api`, returns the JSON body, rejects with an `Error` with `status` (0 without a response) and `message`; the ID token comes with firebase-auth |
 | Express app | `api/src/app.js` | `createApp(config)`: request logger, `helmet`, CORS, JSON parser, routes, 404 and error handlers; built separately from the server |
 | Configuration | `api/src/config.js` | `readConfig(env)`: `CORS_ORIGIN` required, `PORT` default 3000 |
 | Server | `api/src/server.js` | reads the configuration and listens on `PORT`; exits on an invalid configuration |
@@ -65,3 +69,8 @@ Creating a question: the form in `web/` validates the fields and calls the quest
 | D15 | `helmet` and `cors` as runtime dependencies beside `express`, an exception to the budget of one | tested middleware for headers and preflight instead of security code of our own (`SEC-7`) | CORS written by hand | api-foundation |
 | D16 | Request log from an own middleware (`res.on("finish")`): method, path without query string, status, duration | no dependency, a few lines; never logs tokens, headers or bodies (`SEC-10`) | `morgan`: one more dependency | api-foundation |
 | D17 | `.env` loaded by `node --env-file-if-exists=.env`; `node --watch` for reload; so Node ≥ 22.9 | built into Node, no code or dependency | `dotenv`, `nodemon` | api-foundation |
+| D18 | `web/` generated with create-vue 3.24 (`--router --pinia --vitest --eslint --bare`, JavaScript); `web/` needs Node `^22.18` or `>= 24.12` (Node 24 LTS used) | current versions and no demo code to remove | older create-vue for Node 22.12: outdated packages; `npm create vuetify`: conflicts with create-vue | web-foundation |
+| D19 | `web/` uses ES modules (`import`/`export`), unlike `JS-6` (CommonJS) | Vite and create-vue generate ES modules; the API keeps CommonJS | CommonJS in `web/`: not supported by Vite's config and sources | web-foundation |
+| D20 | Vuetify through `vite-plugin-vuetify` (auto-import) with `@mdi/font` icons; `@mdi/font` is a second runtime dependency, an exception to the budget like D15 | tree-shaken components without manual imports; any icon by name with one import | all components imported: larger bundle; `@mdi/js`: one import per icon; icon font from a CDN: needs the Internet | web-foundation |
+| D21 | The home view calls the API client directly, without a Pinia store, a deviation from `VUE-2`/`VUE-4` | one call with local state; a store would be extra code for no shared data | a `health` store: follows the rules literally | web-foundation |
+| D22 | The dev proxy target is fixed to `http://localhost:3000`, the API's default port | no configuration needed; no CORS in development | target from `web/.env`: one more variable with no current need | web-foundation |
