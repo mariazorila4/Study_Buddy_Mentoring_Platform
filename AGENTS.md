@@ -30,7 +30,7 @@ The workflow skills use these commands by name. Run install first in a new check
 | build | `npm --prefix web run build` | builds the Vue app; the API has no build step |
 | test | `npm --prefix api test && npm --prefix web run test:unit -- --run` | `node:test` for the API, Vitest for the app; both exit when done |
 | lint | `npm --prefix api run lint && npm --prefix web run lint` | ESLint; must report nothing |
-| emulators | `firebase emulators:start --only auth,firestore,storage` | local Auth, Firestore and Storage, used by `dev` and by the API tests |
+| emulators | `firebase emulators:start --only auth,firestore` | local Auth and Firestore (needs Java 21+), used by `dev` and by the API tests; materials-upload adds `storage` |
 | seed | `npm --prefix api run seed` | fills the emulator (or the configured project) with fake data |
 | start | `npm --prefix api run dev` and `npm --prefix web run dev` | two terminals, with the emulators running; the app proxies `/api` to the API |
 
