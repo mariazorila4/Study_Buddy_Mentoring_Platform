@@ -57,6 +57,22 @@ The message follows `docs/standards/git.md` and has no `Co-Authored-By` or other
 
 In task-gitops, the agent writes `pr.md` and gives the user the commands to bring the branch up to date, push it and open the pull request (`gh pr create … --body-file`, or the GitHub page). In task-doc-updates, it gives the commands for the last commit and push. The user merges the pull request.
 
+### Grouped commits
+
+This rule also overrides every skill. To keep the number of commits low, task files are committed in groups, not one per phase:
+
+| Group | Committed at the end of | Files | Message |
+| --- | --- | --- | --- |
+| 1 | task-plan-critique, verdict `approved` | `scope.md`, `plan.md`, `critique.md` | `docs(<slug>): scope, plan and critique` |
+| 2 | task-development, last plan step | the step's code with `dev-log.md` and `tech-debt.md` | the step's message |
+| 3 | task-gitops, before the push | `review.md`, `test-report.md`, `pr.md` | `docs(<slug>): review, test report and pull request description` |
+| 4 | task-doc-updates | project documents, `docs-update.md`, the move to `work/done/` | as in the skill |
+
+- Phases that end without a commit leave their file uncommitted for the next phase; the agent says so instead of giving commit commands.
+- task-development still commits once per plan step, because the code review reads the steps one by one; the plan keeps the steps few (two or three for a small task).
+- A precondition "clean working tree" ignores uncommitted files of the current task in `work/<slug>/`.
+- When a review asks for changes or a test fails, the agent gives the commands to commit `review.md` or `test-report.md` before task-development starts again, so each round stays in the history.
+
 ## Project documents
 
 | Document | Content | Written by |
@@ -94,7 +110,7 @@ Loops: critique `changes-requested` goes back to task-planning; review `changes-
 3. Write task files from the skill's template, in `assets/`. Keep the frontmatter; never edit a file that belongs to another phase.
 4. Check the preconditions first. If one fails, stop and say what is missing.
 5. When information is missing, ask the user; do not invent requirements.
-6. Your phase's output is committed on the task branch by the user, adding each file explicitly (`git add <file>`): give them the commands and wait ("The user commits and pushes"). Pushes happen only in task-gitops and task-doc-updates, also by the user.
+6. Your phase's output is committed on the task branch by the user, adding each file explicitly (`git add <file>`), in the groups of "Grouped commits": when your phase closes a group, give the commands and wait ("The user commits and pushes"); otherwise leave the file uncommitted and say so. Pushes happen only in task-gitops and task-doc-updates, also by the user.
 7. Keep task files short and precise: tables instead of prose, no text copied from other files (except in `pr.md`, which must stand alone). `scope.md` fits on about one page; `plan.md` stays under about 200 lines.
 8. Check in proportion to the change: do not rerun a passing check without a change in between; no mutation testing and no prototypes of the planned code.
 9. End with the next step, in the form `Next: <skill>`.
