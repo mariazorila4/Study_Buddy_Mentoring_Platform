@@ -2,7 +2,7 @@
 
 ## Overview
 
-A single-page app in Vue 3 (`web/`) talks to a REST API in Node.js 22 and Express 5 (`api/`) over JSON. The API is the only component that writes to Cloud Firestore, through the Firebase Admin SDK. Users sign in with Firebase Authentication in the browser; the app sends the Firebase ID token in the `Authorization` header and the API verifies it. The API foundation (`api-foundation`) and the app foundation (`web-foundation`) exist; the other components appear with the increments in `docs/ROADMAP.md`.
+A single-page app in Vue 3 (`web/`) talks to a REST API in Node.js 22 and Express 5 (`api/`) over JSON. The API is the only component that writes to Cloud Firestore, through the Firebase Admin SDK. Users sign in with Firebase Authentication in the browser; the app sends the Firebase ID token in the `Authorization` header and the API verifies it. The API foundation (`api-foundation`), the app foundation (`web-foundation`) and the Firestore connection with the local emulators (`firestore-connection`) exist; the other components appear with the increments in `docs/ROADMAP.md`.
 
 ## Components
 
@@ -15,15 +15,16 @@ A single-page app in Vue 3 (`web/`) talks to a REST API in Node.js 22 and Expres
 | Dev proxy | `web/vite.config.js` | the Vite dev server sends `/api/*` to `http://localhost:3000`, so the browser sees one origin |
 | API client | `web/src/api/client.js` | `apiRequest(path, options)`: adds `/api`, returns the JSON body, rejects with an `Error` with `status` (0 without a response) and `message`; the ID token comes with firebase-auth |
 | Express app | `api/src/app.js` | `createApp(config)`: request logger, `helmet`, CORS, JSON parser, routes, 404 and error handlers; built separately from the server |
-| Configuration | `api/src/config.js` | `readConfig(env)`: `CORS_ORIGIN` required, `PORT` default 3000 |
+| Configuration | `api/src/config.js` | `readConfig(env)`: `CORS_ORIGIN` and `FIREBASE_PROJECT_ID` required, and one of `FIRESTORE_EMULATOR_HOST`, `GOOGLE_APPLICATION_CREDENTIALS`; `PORT` default 3000 |
 | Server | `api/src/server.js` | reads the configuration and listens on `PORT`; exits on an invalid configuration |
 | Routes and controllers | `api/src/routes/`, `api/src/controllers/` | HTTP: parse and validate input, call services, choose the status code |
 | Services | `api/src/services/` | business rules: who may do what, copies to update, counters |
 | Storage | `api/src/storage/` | the only code that calls Firestore |
-| Firestore module | `api/src/firestore.js` | initializes the Admin SDK once, exports `db` |
+| Firestore module | `api/src/firestore.js` | `initializeApp({ projectId })` once, exports `db`; no credential or emulator code, the SDK reads `FIRESTORE_EMULATOR_HOST` or `GOOGLE_APPLICATION_CREDENTIALS` |
+| Firebase emulators | `firebase.json`, `.firebaserc` | Auth 9099, Firestore 8080, Emulator UI 4000, demo project `demo-study-buddy`; used by `dev` and the API tests |
 | Auth middleware | `api/src/middleware/auth.js` | `authenticate` (verifies the ID token, loads the profile), `requireRole(...roles)` |
 | Seed script | `api/scripts/seed.js` | fake data with Faker |
-| Security rules | `firestore.rules`, `storage.rules` | deny browser access, except the reads named in the decisions |
+| Security rules | `firestore.rules`, `storage.rules` | deny browser access, except the reads named in the decisions; `firestore.rules` denies everything for now, `storage.rules` comes with materials-upload |
 
 ## Data model
 
@@ -74,3 +75,7 @@ Creating a question: the form in `web/` validates the fields and calls the quest
 | D20 | Vuetify through `vite-plugin-vuetify` (auto-import) with `@mdi/font` icons; `@mdi/font` is a second runtime dependency, an exception to the budget like D15 | tree-shaken components without manual imports; any icon by name with one import | all components imported: larger bundle; `@mdi/js`: one import per icon; icon font from a CDN: needs the Internet | web-foundation |
 | D21 | The home view calls the API client directly, without a Pinia store, a deviation from `VUE-2`/`VUE-4` | one call with local state; a store would be extra code for no shared data | a `health` store: follows the rules literally | web-foundation |
 | D22 | The dev proxy target is fixed to `http://localhost:3000`, the API's default port | no configuration needed; no CORS in development | target from `web/.env`: one more variable with no current need | web-foundation |
+| D23 | The emulator is selected only by `FIRESTORE_EMULATOR_HOST`, which the Admin SDK reads itself; the API refuses to start without it or `GOOGLE_APPLICATION_CREDENTIALS` | no connection code of our own (`DATA-4`); the startup check stops a silent fallback to a real project | own `USE_EMULATOR` flag; choice by `NODE_ENV` | firestore-connection |
+| D24 | Local project ID `demo-study-buddy` | the `demo-` prefix keeps the emulators away from real resources; no account needed | a real project from the start | firestore-connection |
+| D25 | Rules tested with `fetch` to the emulator's REST API, without authentication | no dependency | `@firebase/rules-unit-testing`: one more dependency to learn | firestore-connection |
+| D26 | Java 21 (JDK) is required for the emulators; the `emulators` command starts only Auth and Firestore until materials-upload adds Storage | current Firebase CLI needs Java 21+; Storage is not configured yet | — | firestore-connection |

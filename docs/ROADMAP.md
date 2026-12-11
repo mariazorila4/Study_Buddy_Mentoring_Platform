@@ -6,7 +6,7 @@ Each item is one increment, developed as a task (see `AGENTS.md`). Status: plann
 | --- | --- | --- | --- | --- | --- |
 | 1 | api-foundation | `api/`: Express 5 app built separately from the server, configuration from `api/.env`, request logging, `helmet`, CORS for the app's origin, `GET /api/health`, JSON responses for unknown routes and errors, ESLint and `node:test` setup | 1. Express project | done | [#1](https://github.com/mariazorila4/Study_Buddy_Mentoring_Platform/pull/1) |
 | 2 | web-foundation | `web/`: project created with create-vue (Vue Router, Pinia, Vitest, ESLint), Vuetify, app shell (app bar, navigation drawer, main view), Vite proxy from `/api` to the API, a home view that shows the API health | 2. Vue project | done | [#3](https://github.com/mariazorila4/Study_Buddy_Mentoring_Platform/pull/3) |
-| 3 | firestore-connection | `api/src/firestore.js`: Admin SDK initialized once, emulator selected by `FIRESTORE_EMULATOR_HOST`; `firebase.json` with the Auth, Firestore and Storage emulators; `firestore.rules` that deny every read and write from the browser | 3. Firestore connection | planned | |
+| 3 | firestore-connection | `api/src/firestore.js`: Admin SDK initialized once, emulator selected by `FIRESTORE_EMULATOR_HOST`; `firebase.json` with the Auth and Firestore emulators (Storage moved to item 18); `firestore.rules` that deny every read and write from the browser | 3. Firestore connection | done | [#5](https://github.com/mariazorila4/Study_Buddy_Mentoring_Platform/pull/5) |
 | 4 | subjects-read | `GET /api/subjects` (filter by year) and `GET /api/subjects/:id`; reusable list and card components; subjects view, responsive | 4. Reading data | planned | |
 | 5 | questions-read | `GET /api/questions` (filter by subject, category and status, newest first) and `GET /api/questions/:id` with its answers; questions list and question detail views | 4. Reading data | planned | |
 | 6 | materials-read | `GET /api/materials` (filter by subject and type) and `GET /api/materials/:id`; materials view, also shown on the subject's page | 4. Reading data | planned | |
@@ -21,7 +21,7 @@ Each item is one increment, developed as a task (see `AGENTS.md`). Status: plann
 | 15 | mentorship-requests | `POST /api/mentorships` (a student asks a mentor), `PATCH` to accept or refuse (the mentor), `DELETE` to end it (either side); mentors list filtered by subject; mentor and student views of their requests | Agreed feature | planned | |
 | 16 | mentor-chat | real-time chat for an accepted mentorship: messages sent with `POST /api/mentorships/:id/messages`, read live with a Firestore listener; `firestore.rules` allow that read only to the two participants | Agreed feature, Extra (+5) | planned | |
 | 17 | moderation | `moderator` role; `POST /api/reports` on a question, answer, material or message; moderator queue to hide, restore or delete the content and close the report | Agreed feature | planned | |
-| 18 | materials-upload | file upload to Firebase Storage through the API (type and size checked), download link on the material | Extra (+5) | planned | |
+| 18 | materials-upload | Storage emulator and `storage.rules`, `storage` back in the `emulators` command; file upload to Firebase Storage through the API (type and size checked), download link on the material | Extra (+5) | planned | |
 | 19 | points-and-badges | points for accepted and up-voted answers, for materials and for good questions; daily answer streak ("foculeț"); badges; Buddy, the student's own creature, grows with the points: egg, hatchling, then larger stages, each with its own picture; the student picks the species (owl, fox or panda), one of five colors (applied with CSS) and a name when the egg hatches; 16 original drawings (one egg, five stages per species); all points and stages computed only by the API, with a notification on each new stage | Agreed feature | planned | |
 | 20 | ai-assistant | "Bit": before a question is posted, the API asks an AI model which solved questions match it and shows their answers; the key stays on the server; rate limit | Agreed feature | planned | |
 | 21 | ai-flashcards-quizzes | from a material's text, the API has the AI model draft flashcards and multiple-choice questions; the mentor reviews and publishes them; students practise and see their score | Extra (own idea) | planned | |
@@ -35,4 +35,5 @@ Items found while working on other tasks, not yet scheduled.
 
 | Slug | Description | Found in |
 | --- | --- | --- |
-| None | | |
+| storage-emulator | Add the Storage emulator and `storage.rules`, restore `storage` in the `emulators` command of `AGENTS.md`; planned within item 18 | firestore-connection |
+| format-firestore-files | Formatting of `api/src/firestore.js`, `firestore.rules` and `api/src/config.js:15` (review findings F1–F3, no behavior change): one `refactor(api)` commit in a later task | firestore-connection |
