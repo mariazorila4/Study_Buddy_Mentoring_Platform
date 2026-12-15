@@ -31,6 +31,7 @@ function createApp(config) {
   app.use(cors({ origin: [config.corsOrigin] }));
   app.use(express.json()); // malformed JSON becomes an error with status 400
   app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+  app.use("/api/subjects", require("./routes/subjects"));
   app.use(handleNotFound);
   app.use(handleErrors);
   return app;
