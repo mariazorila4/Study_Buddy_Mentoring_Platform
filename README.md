@@ -2,7 +2,7 @@
 
 A mentoring platform for the undergraduate students of one faculty. Students in years I–III ask questions about subjects, exams, scholarships and student life, and study from materials such as past tests; mentors (students in later years and master's students) answer and upload materials. Vue 3 app, Express API, Cloud Firestore and Firebase Authentication.
 
-Status: the API foundation (`api/`), the Vue app foundation (`web/`) and the Firestore connection (Admin SDK, local emulators) are done; reading subjects comes next. The increments are listed in `docs/ROADMAP.md`.
+Status: the API foundation (`api/`), the Vue app foundation (`web/`) and the Firestore connection (Admin SDK, local emulators) and reading subjects (API and `/materii` page) are done; reading questions comes next. The increments are listed in `docs/ROADMAP.md`.
 
 ## Features
 
@@ -11,10 +11,13 @@ Status: the API foundation (`api/`), the Vue app foundation (`web/`) and the Fir
 | API health check | `GET /api/health` → 200 `{ "status": "ok" }` | api-foundation |
 | JSON errors: 404 for unknown routes, 400 for malformed JSON, 500 without details | every `/api` route | api-foundation |
 | Security headers (`helmet`), CORS only for `CORS_ORIGIN`, one log line per request | every response | api-foundation |
-| Responsive app shell: app bar, navigation drawer with "Acasă" (open on wide screens, behind the menu button on phones) | `http://localhost:5173` | web-foundation |
+| Responsive app shell: app bar, navigation drawer with "Acasă" and "Materii" (open on wide screens, behind the menu button on phones) | `http://localhost:5173` | web-foundation |
 | Home page shows whether the API answers: "API disponibil" or "API indisponibil", with "Reîncearcă" | `/` | web-foundation |
-| One Firestore connection through the Admin SDK (`db` in `api/src/firestore.js`), local emulator in development and tests | API code only, no route yet | firestore-connection |
+| One Firestore connection through the Admin SDK (`db` in `api/src/firestore.js`), local emulator in development and tests | API code only (`api/src/storage/`) | firestore-connection |
 | The browser cannot read or write Firestore: `firestore.rules` deny every client request | Firestore | firestore-connection |
+| List subjects, sorted by year, semester, name, with an optional year filter (`year` other than 1, 2 or 3 → 400) | `GET /api/subjects[?year=1\|2\|3]` → 200 `[{ id, name, year, semester, stats }]` | subjects-read |
+| One subject by ID, 404 when it does not exist | `GET /api/subjects/:id` → 200 `{ id, … }` or 404 `{ "error" }` | subjects-read |
+| Subjects page: cards ("Anul I · Semestrul 1", question and material counts), year filter (Toate, Anul I–III), loading, empty ("Nu există materii") and error states with "Reîncearcă"; 1 / 2 / 3 cards per row | `/materii` | subjects-read |
 
 ## Requirements
 
@@ -65,6 +68,11 @@ curl -i -X POST -H 'Content-Type: application/json' -d '{bad' localhost:3000/api
 curl -i -H 'Origin: http://localhost:5173' localhost:3000/api/health # Access-Control-Allow-Origin: http://localhost:5173
 curl -i -H 'Origin: http://evil.example' localhost:3000/api/health   # no Access-Control-Allow-Origin
 curl -i 'localhost:3000/api/health?token=secret'                     # logged as "GET /api/health 200 1ms", no query string
+curl -i localhost:3000/api/subjects                                  # 200, sorted by year, semester, name
+curl -i 'localhost:3000/api/subjects?year=1'                         # 200, only year 1
+curl -i 'localhost:3000/api/subjects?year=5'                         # 400 {"error":"Year must be 1, 2 or 3"}
+curl -i localhost:3000/api/subjects/<id>                             # 200, the subject with its id
+curl -i localhost:3000/api/subjects/nope                             # 404 {"error":"Subject not found"}
 curl -i 'http://127.0.0.1:8080/v1/projects/demo-study-buddy/databases/(default)/documents/questions'   # emulator: 403, the rules deny clients
 ```
 
@@ -75,6 +83,8 @@ With the API and the app running, open `http://localhost:5173`:
 - At 1280 px the drawer is open beside the content, the icons show and the home page shows "API disponibil".
 - At 360 px (devtools) the drawer is hidden, the menu button opens it, the scrim closes it and nothing scrolls horizontally.
 - Stop the API and click "Reîncearcă": "API indisponibil". Start it and click again: "API disponibil".
+- Until the seed script exists, enter a few subjects in the Emulator UI (`http://127.0.0.1:4000`, collection `subjects`): `name` string, `year` and `semester` of type **number**, `stats` a **map** with `questions` and `materials` numbers. A string `year` is not matched by the year filter.
+- "Materii" in the drawer opens `/materii`: one card per subject; each year button shows only that year, a year without subjects shows "Nu există materii"; with the API stopped an error alert with "Reîncearcă" appears. At 360 px: one card per row.
 
 ## Development workflow
 
