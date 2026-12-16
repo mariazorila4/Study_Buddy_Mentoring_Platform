@@ -15,6 +15,7 @@ const drawer = ref(null)
     <v-navigation-drawer v-model="drawer">
       <v-list nav>
         <v-list-item to="/" prepend-icon="mdi-home" title="Acasă" />
+        <v-list-item to="/materii" prepend-icon="mdi-book-open-variant" title="Materii" />
       </v-list>
     </v-navigation-drawer>
 
