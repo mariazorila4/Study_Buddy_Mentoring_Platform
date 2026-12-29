@@ -32,6 +32,7 @@ function createApp(config) {
   app.use(express.json()); // malformed JSON becomes an error with status 400
   app.get("/api/health", (req, res) => res.json({ status: "ok" }));
   app.use("/api/subjects", require("./routes/subjects"));
+  app.use("/api/questions", require("./routes/questions"));
   app.use(handleNotFound);
   app.use(handleErrors);
   return app;
