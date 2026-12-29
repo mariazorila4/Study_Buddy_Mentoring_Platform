@@ -33,7 +33,9 @@ describe('SubjectsView', () => {
   })
 
   it('shows the error and loads again on "Reîncearcă"', async () => {
-    vi.mocked(apiRequest).mockRejectedValue(Object.assign(new Error('Serverul nu răspunde'), { status: 0 }))
+    vi.mocked(apiRequest).mockRejectedValue(
+      Object.assign(new Error('Serverul nu răspunde'), { status: 0 }),
+    )
 
     const wrapper = mountView()
     await flushPromises()
