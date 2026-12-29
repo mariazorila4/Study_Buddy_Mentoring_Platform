@@ -2,7 +2,7 @@
 
 ## Overview
 
-A single-page app in Vue 3 (`web/`) talks to a REST API in Node.js 22 and Express 5 (`api/`) over JSON. The API is the only component that writes to Cloud Firestore, through the Firebase Admin SDK. Users sign in with Firebase Authentication in the browser; the app sends the Firebase ID token in the `Authorization` header and the API verifies it. The API foundation (`api-foundation`), the app foundation (`web-foundation`) the Firestore connection with the local emulators (`firestore-connection`) and reading subjects (`subjects-read`) exist; the other components appear with the increments in `docs/ROADMAP.md`.
+A single-page app in Vue 3 (`web/`) talks to a REST API in Node.js 22 and Express 5 (`api/`) over JSON. The API is the only component that writes to Cloud Firestore, through the Firebase Admin SDK. Users sign in with Firebase Authentication in the browser; the app sends the Firebase ID token in the `Authorization` header and the API verifies it. The API foundation (`api-foundation`), the app foundation (`web-foundation`), the Firestore connection with the local emulators (`firestore-connection`), reading subjects (`subjects-read`) and reading questions (`questions-read`) exist; the other components appear with the increments in `docs/ROADMAP.md`.
 
 ## Components
 
@@ -13,8 +13,12 @@ A single-page app in Vue 3 (`web/`) talks to a REST API in Node.js 22 and Expres
 | Vuetify plugin | `web/src/plugins/vuetify.js` | loads Vuetify's styles and the `@mdi/font` icons, creates the Vuetify instance; components auto-imported by `vite-plugin-vuetify` |
 | Home view | `web/src/views/HomeView.vue` | `/`: checks `GET /api/health` and shows whether the API answers, with a retry button |
 | Subjects view | `web/src/views/SubjectsView.vue` | `/materii` (drawer "Materii"): year filter, loading, error with retry, empty text and the list; loads through the subjects store |
-| Subjects store | `web/src/stores/subjects.js` | Pinia setup store: `subjects`, `loading`, `error`, `fetchSubjects(year)` |
+| Subjects store | `web/src/stores/subjects.js` | Pinia setup store: `subjects`, `loading`, `error`, `fetchSubjects(year)`; ignores a response that is not for the latest request (D33) |
 | Subject list and card | `web/src/components/SubjectList.vue`, `SubjectCard.vue` | data only through props, no API call or store; grid of 1 / 2 / 3 cards per row; the empty text stays in the view |
+| Questions view | `web/src/views/QuestionsView.vue` | `/intrebari` (drawer "Întrebări"): subject select (from the subjects store) and status filter, loading, error with retry, empty text and the list |
+| Question detail view | `web/src/views/QuestionDetailView.vue` | `/intrebari/:id`: the question and its answers in the API's order, "Acceptat" mark, "Întrebarea nu există" for 404; reads the ID once |
+| Questions store | `web/src/stores/questions.js` | Pinia setup store: `questions`, `question`, `loading`, `error`, `fetchQuestions(filters)`, `fetchQuestion(id)`; one request counter for both actions (D33) |
+| Question list and card | `web/src/components/QuestionList.vue`, `QuestionCard.vue` | data only through props (D29); 1 / 2 cards per row; the card links to `/intrebari/:id` |
 | Dev proxy | `web/vite.config.js` | the Vite dev server sends `/api/*` to `http://localhost:3000`, so the browser sees one origin |
 | API client | `web/src/api/client.js` | `apiRequest(path, options)`: adds `/api`, returns the JSON body, rejects with an `Error` with `status` (0 without a response) and `message`; the ID token comes with firebase-auth |
 | Express app | `api/src/app.js` | `createApp(config)`: request logger, `helmet`, CORS, JSON parser, routes, 404 and error handlers; built separately from the server |
@@ -24,8 +28,10 @@ A single-page app in Vue 3 (`web/`) talks to a REST API in Node.js 22 and Expres
 | Services | `api/src/services/` | business rules: who may do what, copies to update, counters |
 | Storage | `api/src/storage/` | the only code that calls Firestore |
 | Subjects API | `api/src/routes/subjects.js` → `controllers/subjects.js` → `storage/subjects.js` | `GET /api/subjects[?year=]` (year validated, 400) and `GET /api/subjects/:id` (404); the pattern for questions and materials |
+| Questions API | `api/src/routes/questions.js` → `controllers/questions.js` → `storage/questions.js` | `GET /api/questions[?subject=&status=]` (validated, 400) and `GET /api/questions/:id` with its answers (404); storage names every field sent (D31) |
 | Firestore module | `api/src/firestore.js` | `initializeApp({ projectId })` once, exports `db`; no credential or emulator code, the SDK reads `FIRESTORE_EMULATOR_HOST` or `GOOGLE_APPLICATION_CREDENTIALS` |
 | Firebase emulators | `firebase.json`, `.firebaserc` | Auth 9099, Firestore 8080, Emulator UI 4000, demo project `demo-study-buddy`; used by `dev` and the API tests |
+| Firestore indexes | `firestore.indexes.json` (referenced from `firebase.json`) | composite indexes on `questions`: `subject.id`, `status`, `subject.id` + `status`, each with `createdAt` descending (D30) |
 | Auth middleware | `api/src/middleware/auth.js` | `authenticate` (verifies the ID token, loads the profile), `requireRole(...roles)` |
 | Seed script | `api/scripts/seed.js` | fake data with Faker |
 | Security rules | `firestore.rules`, `storage.rules` | deny browser access, except the reads named in the decisions; `firestore.rules` denies everything for now, `storage.rules` comes with materials-upload |
@@ -86,3 +92,7 @@ Creating a question: the form in `web/` validates the fields and calls the quest
 | D27 | Read routes without a service layer: route → controller → storage, while a resource has no business rules | a service that only forwards calls adds a file and nothing to explain; it comes with the first rule (subjects-write) | all four layers now | subjects-read |
 | D28 | Subjects are read whole and sorted in JavaScript (year, semester, name); only an equality filter on `year` in Firestore | about 30 subjects, so no composite index (`DATA-7`); not a model for unbounded collections such as questions, which use `orderBy` and an index | `where` + `orderBy` with `firestore.indexes.json` | subjects-read |
 | D29 | List and card components take data only through props and show no empty text; the view loads through the store and owns the states | the components can be reused on other pages with other texts (`VUE-2`) | the list shows its own empty text | subjects-read |
+| D30 | Questions are sorted and limited in Firestore (`orderBy("createdAt", "desc")`, `limit(50)`), with one composite index per filter combination in `firestore.indexes.json` | the collection is unbounded; the API never reads it whole (`DATA-7`); the emulator does not check indexes, so the file is compared with the queries by hand | sort in JavaScript as D28: reads every question | questions-read |
+| D31 | The API drops `author` of an anonymous question and every answer with `hidden: true`; storage names each field it sends | no data leak before authentication exists; a new field never leaks by accident (`SEC-10`) | hide them in the app: the data would still reach the browser | questions-read |
+| D32 | Answers are sorted in JavaScript: the accepted one first, then by `votes` descending | few answers per question; the order needs `acceptedAnswerId`, which Firestore cannot sort by | by date: good answers can end at the bottom | questions-read |
+| D33 | Each store counts its requests and applies only the result of the latest one | fast filter clicks cannot show an older list; a few lines, no dependency | cancel requests with `AbortController`: more code in the API client | questions-read |

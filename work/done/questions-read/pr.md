@@ -4,7 +4,7 @@ artifact: pr
 branch: questions-read
 base: main
 updated_commit: none     # HEAD after updating the branch from the base branch, if it was updated
-pr: not created          # the pull request's address, once created
+pr: https://github.com/mariazorila4/Study_Buddy_Mentoring_Platform/pull/8
 ---
 
 # feat(questions): read questions and answers
