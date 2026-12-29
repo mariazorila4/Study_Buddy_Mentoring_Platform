@@ -36,4 +36,24 @@ describe('subjects store', () => {
     expect(subjectsStore.error).toBe("The server doesn't answer")
     expect(subjectsStore.loading).toBe(false)
   })
+
+  it('keeps the latest result when an older request answers last', async () => {
+    let resolveFirst
+    let resolveSecond
+    vi.mocked(apiRequest)
+      .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
+      .mockReturnValueOnce(new Promise((resolve) => (resolveSecond = resolve)))
+
+    const subjectsStore = useSubjectsStore()
+    const firstCall = subjectsStore.fetchSubjects(1)
+    const secondCall = subjectsStore.fetchSubjects(2)
+
+    resolveSecond([{ id: 's2', year: 2 }])
+    await secondCall
+    resolveFirst([{ id: 's1', year: 1 }])
+    await firstCall
+
+    expect(subjectsStore.subjects).toEqual([{ id: 's2', year: 2 }])
+    expect(subjectsStore.loading).toBe(false)
+  })
 })

@@ -7,17 +7,22 @@ export const useSubjectsStore = defineStore('subjects', () => {
   const loading = ref(false)
   const error = ref(null)
 
+  // Only the latest request may change the state, so a slow older answer
+  // never overwrites a newer one (a fast click on another year).
+  let lastRequestId = 0
+
   async function fetchSubjects(year) {
+    const requestId = ++lastRequestId
     loading.value = true
     error.value = null
 
     try {
       const response = await apiRequest(year ? '/subjects?year=' + year : '/subjects')
-      subjects.value = response
+      if (requestId === lastRequestId) subjects.value = response
     } catch (err) {
-      error.value = err.message
+      if (requestId === lastRequestId) error.value = err.message
     } finally {
-      loading.value = false
+      if (requestId === lastRequestId) loading.value = false
     }
   }
 
